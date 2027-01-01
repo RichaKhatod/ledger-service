@@ -204,3 +204,31 @@ def test_new_vendor_high_amount_triggers_anomaly():
         data={"amount": 110_000, "vendor": "new-vendor"}, format="json")
     assert response.status_code == 202
     assert AnomalyAlert.objects.filter(alert_type="new_vendor_high_amount").count() == 1
+
+@pytest.mark.django_db
+def test_escalate_returns_approval_id():
+    agent, client = helper()
+    # use the vendor once so the next spend isn't a new-vendor anomaly
+    client.post("/policy/process_spend_request/",
+        data={"amount": 10_000, "vendor": "aws"}, format="json")
+    response = client.post("/policy/process_spend_request/",
+        data={"amount": 60_000, "vendor": "aws"}, format="json")
+    assert response.status_code == 202
+    approval_id = response.data["data"]["approval_id"]
+    spend_id = response.data["data"]["spend_request_id"]
+    assert ApprovalRequest.objects.get(id=approval_id).spend_request_id == spend_id
+    decide = APIClient().post(f"/policy/process_approval_decision/{approval_id}/decide/",
+        data={"decision": "approve", "approver_name": "ops"}, format="json")
+    assert decide.status_code == 200
+
+
+@pytest.mark.django_db
+def test_anomaly_escalate_returns_approval_id():
+    agent, client = helper()
+    # first spend at a new vendor above 25% of the threshold is an anomaly
+    response = client.post("/policy/process_spend_request/",
+        data={"amount": 20_000, "vendor": "aws"}, format="json")
+    assert response.status_code == 202
+    assert response.data["data"]["alert_type"] == "new_vendor_high_amount"
+    approval_id = response.data["data"]["approval_id"]
+    assert ApprovalRequest.objects.filter(id=approval_id).exists()
