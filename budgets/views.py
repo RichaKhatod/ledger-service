@@ -19,3 +19,9 @@ def update_budget(request, agent_id):
 def get_spend_summary(request, agent_id):
     message, data, status_code = get_spend_summary_util(agent_id)
     return Response({"message": message, "data": data}, status=status_code)
+
+
+@api_view(['POST'])
+def create_budget(request, agent_id):
+    message, data, status_code = create_budget_util(agent_id, request.data)
+    return Response({"message": message, "data": data}, status=status_code)

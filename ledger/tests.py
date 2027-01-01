@@ -309,3 +309,12 @@ def test_reconciliation_finds_all_mismatches():
     assert ReconciliationMismatch.objects.filter(mismatch_type="missing_in_ledger").count() == 1
     assert ReconciliationMismatch.objects.filter(mismatch_type="amount_mismatch").count() == 1
     assert ReconciliationMismatch.objects.filter(mismatch_type="missing_in_provider").count() == 1
+
+@pytest.mark.django_db
+def test_seed_creates_guardrail_accounts():
+    from django.core.management import call_command
+    call_command("seed")
+    call_command("seed")  # running it twice must not duplicate anything
+    assert Account.objects.filter(name="Agent Expense", type="expense").count() == 1
+    assert Account.objects.filter(name="Vendor Payable", type="liability").count() == 1
+    assert Account.objects.filter(name="Company Bank").count() == 1

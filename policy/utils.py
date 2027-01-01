@@ -41,24 +41,24 @@ def process_spend_request_util(agent_id, amount, vendor, purpose="", metadata=No
 			spend_request.status = "escalated"
 			spend_request.policy_decision_reason = f"Anomaly: {anomaly}"
 			spend_request.save(update_fields=["status", "policy_decision_reason"])
-			ApprovalRequest.objects.create(
+			approval = ApprovalRequest.objects.create(
 				spend_request=spend_request,
 				expires_at=timezone.now() + timedelta(minutes=30),
 			)
 			log_event("spend_escalated", agent=spend_request.agent, spend_request=spend_request,
 					payload={"anomaly": anomaly})
-			return ("Anomaly detected — escalated", {"alert_type": anomaly}, 202)
+			return ("Anomaly detected — escalated", {"alert_type": anomaly, "spend_request_id": spend_request.id, "approval_id": approval.id}, 202)
 
 		if result.decision==Decision.ESCALATE:
 					spend_request.status = "escalated"
 					spend_request.policy_decision_reason = result.reason
 					spend_request.save(update_fields=["status", "policy_decision_reason"])
-					ApprovalRequest.objects.create(
+					approval = ApprovalRequest.objects.create(
 						spend_request=spend_request,
 						expires_at=timezone.now() + timedelta(minutes=30),
 					)
 					log_event(event_type="spend_escalated", agent=spend_request.agent, spend_request=spend_request, payload={"amount": amount, "reason": result.reason})
-					return ("Request escalated", {"spend_request_id": spend_request.id}, 202)
+					return ("Request escalated", {"spend_request_id": spend_request.id, "approval_id": approval.id}, 202)
   
 		if result.decision==Decision.APPROVE:
 			#deduct budget
