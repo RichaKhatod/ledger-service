@@ -67,3 +67,31 @@ def get_spend_summary_util(agent_id):
                 )
     
     return ("summary found", {"by_vendor": by_vendor, "by_day": by_day}, 200)
+
+
+def create_budget_util(agent_id, data):
+    if not Agent.objects.filter(id=agent_id).exists():
+        return ("Agent not found", {}, 404)
+
+    if BudgetEnvelope.objects.filter(agent_id=agent_id).exists():
+        return ("Budget already exists, use update_budget", {}, 409)
+
+    required = ["daily_limit", "monthly_limit", "per_txn_limit", "auto_approve_threshold"]
+    missing = [field for field in required if field not in data]
+    if missing:
+        return ("missing fields", {"missing": missing}, 400)
+
+    try:
+        limits = {field: int(data[field]) for field in required}
+    except (TypeError, ValueError):
+        return ("limits must be whole numbers", {}, 400)
+
+    envelope = BudgetEnvelope.objects.create(
+        agent_id=agent_id,
+        vendor_allowlist=data.get("vendor_allowlist", []),
+        currency=data.get("currency", "INR"),
+        **limits,
+    )
+
+    return ("budget created", {"agent_id": int(agent_id), **limits,
+                               "vendor_allowlist": envelope.vendor_allowlist}, 201)
