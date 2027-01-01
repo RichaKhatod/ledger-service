@@ -63,3 +63,30 @@ def test_spending_summary():
     assert response.status_code == 200
     assert len(response.data["data"]["by_vendor"]) == 1
     assert response.data["data"]["by_vendor"][0]["vendor"] == "aws"
+
+@pytest.mark.django_db
+def test_create_budget():
+    agent, raw_key = create_with_key_util("bot")
+    client = APIClient()
+    payload = {"daily_limit": 500_000, "monthly_limit": 2_000_000,
+               "per_txn_limit": 100_000, "auto_approve_threshold": 50_000,
+               "vendor_allowlist": ["aws"]}
+    response = client.post(f"/budgets/create_budget/{agent.id}/", data=payload, format="json")
+    assert response.status_code == 201
+    envelope = BudgetEnvelope.objects.get(agent=agent)
+    assert envelope.per_txn_limit == 100_000
+    assert envelope.vendor_allowlist == ["aws"]
+    assert envelope.currency == "INR"
+    # a second create for the same agent is refused
+    again = client.post(f"/budgets/create_budget/{agent.id}/", data=payload, format="json")
+    assert again.status_code == 409
+
+
+@pytest.mark.django_db
+def test_create_budget_validation():
+    agent, raw_key = create_with_key_util("bot")
+    client = APIClient()
+    missing = client.post(f"/budgets/create_budget/{agent.id}/", data={"daily_limit": 10}, format="json")
+    assert missing.status_code == 400
+    unknown_agent = client.post("/budgets/create_budget/999999/", data={}, format="json")
+    assert unknown_agent.status_code == 404
