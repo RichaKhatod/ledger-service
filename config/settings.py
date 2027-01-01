@@ -188,8 +188,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "1/minute",
-        "user": "1/minute",
+        # Override with THROTTLE_RATE_ANON / THROTTLE_RATE_USER in .env
+        "anon": os.environ.get("THROTTLE_RATE_ANON", "100/minute"),
+        "user": os.environ.get("THROTTLE_RATE_USER", "100/minute"),
     },
 }
 
