@@ -18,7 +18,7 @@ def evaluate(amount, vendor, envelope):
         return PolicyResult(Decision.REJECT, "amount can't be less than zero")
     
     if envelope.vendor_allowlist and vendor not in envelope.vendor_allowlist:
-        return PolicyResult(Decision.REJECT, "vendor can't be none")
+        return PolicyResult(Decision.REJECT, "vendor not on the allowed list")
     
     if amount > envelope.per_txn_limit:
         return PolicyResult(Decision.REJECT, "your per transaction limit is exhausted")
