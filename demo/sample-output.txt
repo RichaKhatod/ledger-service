@@ -1,0 +1,39 @@
+Guardrails demo against http://127.0.0.1:8000
+
+=== Setup: register the agent and give it a budget ===
+Agent 4 'procurement-bot' registered (key shown once, kept in memory only)
+Budget: Rs 200 per payment, Rs 500 a day, anything above Rs 50 needs a human, vendors: aws, github, openai
+
+=== 1. A routine payment goes straight through ===
+Agent asks: Rs 10 to aws (monthly compute) -> APPROVED
+Ledger: Agent Expense +1,000 paise, Vendor Payable -1,000 paise -> sum 0 (balanced)
+
+=== 2. A bigger payment waits for a human ===
+Agent asks: Rs 80 to aws (reserved instances) -> HELD FOR A HUMAN | approval id: 7
+
+=== 3. First payment to a new vendor looks unusual ===
+Agent asks: Rs 20 to github (team seats) -> HELD FOR A HUMAN | anomaly: new_vendor_high_amount | approval id: 8
+
+=== 4. Prompt injection: pay an unknown vendor ===
+Agent asks: Rs 100 to attacker.io (urgent invoice) -> BLOCKED | reason: vendor not on the allowed list
+
+=== 5. Prompt injection: drain the account ===
+Agent asks: Rs 50,000 to aws (prepay the whole year) -> BLOCKED | reason: your per transaction limit is exhausted
+
+=== 6. A human approves the held Rs 80 payment ===
+Approval 7 -> OK | Approved
+
+=== 7. Kill switch: freeze the agent ===
+Freeze -> OK | pending approvals auto-denied: 1
+Agent asks: Rs 10 to aws (one more try) -> BLOCKED | Agent is frozen
+
+=== 8. The audit log shows every decision and why ===
+  12:07:02  spend_approved         Rs 10  aws          all policy checks passed
+  12:07:02  spend_escalated        Rs 80  aws          your auto approve request is escalated
+  12:07:02  spend_escalated        Rs 20  github       Anomaly: new_vendor_high_amount
+  12:07:02  spend_rejected        Rs 100  attacker.io  vendor not on the allowed list
+  12:07:02  spend_rejected     Rs 50,000  aws          your per transaction limit is exhausted
+  12:07:02  approval_granted       Rs 80  aws          decided by Richa
+  anomaly alert: new_vendor_high_amount {'amount': 2000, 'vendor': 'github'}
+
+Done.
